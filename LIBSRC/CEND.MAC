@@ -1,0 +1,14 @@
+;
+;	(C) Copyright by ASCII Corporation, 1989
+;		All rights Reserved.
+;
+;       File: cend.mac		MSX-C Standard Trailer File (Ver 1.2)
+;
+
+	public  @endx@
+
+	dseg
+@endx@: ds      0
+
+	end
+

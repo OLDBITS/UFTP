@@ -1,0 +1,17 @@
+# dados pessoais e configuracao local (nao publicar)
+uftp.cfg
+.claude/
+# saidas de teste do emulador e de build (ficam so na maquina local)
+uftp_hd_out/
+EMU/out/
+graphify-out/
+*.rel
+*.tco
+*.log
+*.lst
+*.sym
+*.map
+*.ihx
+*.noi
+# backup do .git antigo (nao e repositorio valido)
+.git_antigo_NAO_USAR/

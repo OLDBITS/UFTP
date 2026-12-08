@@ -1,0 +1,10 @@
+;
+; OV1HD.MAC - entrada do overlay 1: primeira coisa do overlay (em OVREG)
+;
+	.z80
+	cseg
+	extrn	SPLASH
+
+	jp	SPLASH			; SPLASH.C do overlay
+
+	end

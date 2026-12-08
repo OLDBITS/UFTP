@@ -1,0 +1,24 @@
+;
+; MAINU.MAC - partida minima do UFTP (versao 1.3)
+;
+; Substitui o @MAIN@ da CLIB, que monta argc/argv, liga a camada stdio
+; (@STDEN, @IOB@, @SKIPS, @UNQUO) e fecha os arquivos na saida (EXIT@,
+; FCLOSE, FFLUSH, WRITE, CLOSE, ISATTY...). O UFTP nao usa nada disso
+; (main() sem argumentos, arquivos pelo MSX-DOS): so a verificacao da
+; versao do MSX-DOS e a saida. Economiza cerca de 1,5 KB.
+;
+; Entrada (ver CK.MAC): pilha = ponteiro da linha de comando, endereco de
+; retorno (WBOOT).
+;
+	.z80
+	cseg
+	public	@MAIN@
+	extrn	@CHKVE, MAIN@, @EXIT@
+
+@MAIN@:	pop	hl		; ponteiro da linha de comando: nao usado
+	call	@CHKVE		; "This program needs MSX-DOS2"
+	call	MAIN@
+	ld	hl,0		; codigo de saida
+	jp	@EXIT@		; _TERM (62h) com B = L
+
+	end

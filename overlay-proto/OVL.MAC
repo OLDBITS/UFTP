@@ -1,0 +1,64 @@
+;
+; OVL.MAC - area e tabela de saltos dos overlays do UFTP (prototipo 1.4)
+;
+; Fica logo depois do CK (que ocupa 0100h-0127h) no MAKE/LINK; a ordem\r`n; fixa os enderecos:
+;
+;   0128h  OVTAB   tabela de saltos (18 entradas de 3 bytes = 36h bytes)
+;   015Eh  OVREG   area do overlay (OVSZ bytes); o overlay e ligado com
+;                  [P015E] e carregado aqui por ovld() (OVLD.C)
+;          SPLASH  entrada residente da funcao splash() do overlay 1
+;
+; O overlay chama as funcoes residentes por OV1IMP.MAC, que tem um
+; "jp OVTAB+3*n" para cada nome. A ORDEM da tabela abaixo precisa ser a
+; mesma de OV1IMP.MAC. Os enderecos 0128h/015Eh estao em OV1IMP.MAC e no
+; LINK.BAT (P015E): conferir no mapa do DRLINK (OVTAB e OVREG).
+;
+; Chamada do MSX-C: 1o parametro em HL; retorno em HL. Nomes de funcao C com\r
+; menos de 6 letras ganham '@' no fim (ovld -> OVLD@).
+;
+	.z80
+	cseg
+	public	OVTAB, OVREG, SPLASH
+	extrn	OVLD@
+	extrn	CHGET@, CHSNS@, CLRSCR, HILITE, KILBUF, LCTIME
+	extrn	PRTAT@, PRTCTR, SETCLR, SPF@, STRCPY
+	extrn	?CPSHD, ?LAUHL, ?LAUT4, ?LAUT8, ?SAUHL, ?SAUT2, ?SAUT4
+
+OVSZ	equ	0440h			; bytes da area (igual a OVLD.C)
+
+OVTAB:	jp	CHGET@			;  0
+	jp	CHSNS@			;  1
+	jp	CLRSCR			;  2
+	jp	HILITE			;  3
+	jp	KILBUF			;  4
+	jp	LCTIME			;  5
+	jp	PRTAT@			;  6
+	jp	PRTCTR			;  7
+	jp	SETCLR			;  8
+	jp	SPF@			;  9
+	jp	STRCPY			; 10
+	jp	?CPSHD			; 11
+	jp	?LAUHL			; 12
+	jp	?LAUT4			; 13
+	jp	?LAUT8			; 14
+	jp	?SAUHL			; 15
+	jp	?SAUT2			; 16
+	jp	?SAUT4			; 17
+
+OVREG:	ds	OVSZ
+
+; int splash(ntcp): carrega o overlay 1 (se preciso) e salta para ele.
+; Devolve -1 se o arquivo do overlay nao pode ser lido.
+SPLASH:	push	hl			; argumento
+	ld	hl,1
+	call	OVLD@			; int ovld(1): 0 = ok
+	ld	a,h
+	or	l
+	jr	nz,ovbad
+	pop	hl
+	jp	OVREG			; entrada do overlay (OV1HD.MAC)
+ovbad:	pop	hl
+	ld	hl,-1
+	ret
+
+	end

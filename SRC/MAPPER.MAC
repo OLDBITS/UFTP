@@ -1,0 +1,230 @@
+;
+; MAPPER.MAC - memoria mapeada do MSX-DOS 2 para o UFTP
+;
+; O UFTP.COM passa de 32 KB e ocupa as paginas 0, 1 e 2. As listas
+; grandes ficam em segmentos de 16 KB da mapper primaria, reservados
+; com ALL_SEG (rotinas de mapper do MSX-DOS 2, EXTBIO D=4 E=2).
+;
+; Copia: o segmento e colocado na pagina 2 (8000h-BFFFh) so durante o
+; LDIR e o segmento original volta em seguida, com as interrupcoes
+; desligadas. Por isso esta rotina e o buffer MPBUF precisam ficar
+; FORA da pagina 2: o MAKE liga o MAPPER logo depois do CK, no comeco
+; do programa (pagina 0). A pilha fica na pagina 3.
+;
+; Chamada do MSX-C: 1o parametro em HL, 2o em DE, 3o em BC; o valor
+; de retorno vai em HL.
+;
+;   int  mpini()          segmentos livres na mapper primaria (-1 = sem
+;                         rotinas de mapper do MSX-DOS 2)
+;   int  mptot()          total de segmentos da mapper primaria
+;   int  mpall()          reserva um segmento (usuario); -1 = nenhum livre
+;   VOID mpfre(seg)       devolve o segmento
+;   VOID mprd(seg, off, n)  segmento:off -> MPBUF  (n <= 256)
+;   VOID mpwr(seg, off, n)  MPBUF -> segmento:off  (n <= 256)
+;   char *mpbuf()         endereco de MPBUF (256 bytes)
+;
+; Arquivos direto no segmento (etapa 6): o segmento fica na pagina 2
+; durante a chamada _READ/_WRITE do MSX-DOS 2 (com interrupcoes
+; ligadas: nenhuma rotina de interrupcao usa a pagina 2 do UFTP).
+;   VOID mpofs(off)       deslocamento no segmento para mprdf/mpwrf
+;   int  mprdf(seg, fh, n)  arquivo fh -> segmento:off (n bytes)
+;   int  mpwrf(seg, fh, n)  segmento:off -> arquivo fh
+;                         devolvem os bytes transferidos
+;   int  mperr()          erro do MSX-DOS na ultima mprdf/mpwrf
+;                         (0 = ok, C7h = fim do arquivo)
+;
+; off vai de 0 a 3FFFh e off + n nao pode passar de 4000h.
+;
+	.z80
+	cseg
+	public	MPINI@, MPTOT@, MPALL@, MPFRE@, MPRD@, MPWR@, MPBUF@
+	public	MPOFS@, MPRDF@, MPWRF@, MPERR@
+
+EXTBIO	equ	0FFCAh
+BDOS	equ	0005h
+HOKVLD	equ	0FB20h
+
+mptotv:	db	0
+mpseg:	db	0
+mpold:	db	0
+mpfn:	db	0			; funcao do MSX-DOS (48h/49h)
+mpfh:	db	0			; handle do arquivo
+mperv:	db	0			; erro da ultima chamada
+mpoff:	dw	0			; deslocamento no segmento
+mpcnt:	dw	0			; bytes
+
+; ---------- int mpini() ----------
+MPINI@:
+	ld	a,(HOKVLD)
+	and	1
+	jr	z,mpno
+	xor	a
+	ld	de,0402h		; D=4 (MSX-DOS 2), E=2 (mapper)
+	ld	hl,0
+	ld	c,0
+	call	EXTBIO
+	ld	(mptotv),a		; A = total de segmentos
+	ld	a,h
+	or	l
+	jr	z,mpno			; HL = tabela de saltos
+	ld	(jall+1),hl		; +00h ALL_SEG
+	push	hl
+	ld	de,3
+	add	hl,de
+	ld	(jfre+1),hl		; +03h FRE_SEG
+	pop	hl
+	push	hl
+	ld	de,24h
+	add	hl,de
+	ld	(jput+1),hl		; +24h PUT_P2
+	pop	hl
+	ld	de,27h
+	add	hl,de
+	ld	(jget+1),hl		; +27h GET_P2
+	ld	l,c			; C = segmentos livres
+	ld	h,0
+	ret
+mpno:	xor	a
+	ld	(mptotv),a
+	ld	hl,-1
+	ret
+
+; ---------- int mptot() ----------
+MPTOT@:
+	ld	a,(mptotv)
+	ld	l,a
+	ld	h,0
+	ret
+
+; ---------- int mpall() ----------
+MPALL@:
+	xor	a			; A=0: segmento de usuario
+	ld	b,a			; B=0: so a mapper primaria
+	call	jall
+	jr	c,mpall1
+	ld	l,a
+	ld	h,0
+	ret
+mpall1:	ld	hl,-1
+	ret
+
+; ---------- VOID mpfre(seg) ----------
+MPFRE@:
+	ld	a,l
+	ld	b,0
+	jp	jfre
+
+; ---------- VOID mprd(seg, off, n) ----------
+MPRD@:
+	ld	a,l
+	ld	(mpseg),a
+	ld	a,d
+	and	3Fh
+	or	80h
+	ld	h,a
+	ld	l,e			; HL = 8000h + off (origem)
+	ld	de,MPBUF		; destino
+	call	mpmap
+	ld	a,b
+	or	c
+	jr	z,mprd1
+	ldir
+mprd1:	jp	mpunm
+
+; ---------- VOID mpwr(seg, off, n) ----------
+MPWR@:
+	ld	a,l
+	ld	(mpseg),a
+	ld	a,d
+	and	3Fh
+	or	80h
+	ld	d,a			; DE = 8000h + off (destino)
+	ld	hl,MPBUF		; origem
+	call	mpmap
+	ld	a,b
+	or	c
+	jr	z,mpwr1
+	ldir
+mpwr1:	jp	mpunm
+
+; ---------- char *mpbuf() ----------
+MPBUF@:
+	ld	hl,MPBUF
+	ret
+
+; ---------- VOID mpofs(off) ----------
+MPOFS@:
+	ld	(mpoff),hl
+	ret
+
+; ---------- int mprdf(seg, fh, n) / int mpwrf(seg, fh, n) ----------
+MPRDF@:
+	ld	a,48h			; _READ
+	jr	mpdos
+MPWRF@:
+	ld	a,49h			; _WRITE
+mpdos:	ld	(mpfn),a
+	ld	a,l
+	ld	(mpseg),a
+	ld	a,e
+	ld	(mpfh),a
+	ld	(mpcnt),bc
+	call	mpmap			; segmento na pagina 2 (DI)
+	ei				; o MSX-DOS precisa das interrupcoes
+	ld	hl,(mpoff)
+	ld	a,h
+	and	3Fh
+	or	80h
+	ld	d,a
+	ld	e,l			; DE = 8000h + off
+	ld	a,(mpfh)
+	ld	b,a
+	ld	hl,(mpcnt)
+	ld	a,(mpfn)
+	ld	c,a
+	call	BDOS			; HL = bytes transferidos, A = erro
+	ld	(mperv),a
+	jp	mpunm			; volta a pagina 2 (preserva HL)
+
+; ---------- int mperr() ----------
+MPERR@:
+	ld	a,(mperv)
+	ld	l,a
+	ld	h,0
+	ret
+
+; Coloca o segmento mpseg na pagina 2 (guarda o atual em mpold)
+mpmap:	di
+	push	hl
+	push	de
+	push	bc
+	call	jget
+	ld	(mpold),a
+	ld	a,(mpseg)
+	call	jput
+	pop	bc
+	pop	de
+	pop	hl
+	ret
+
+; Volta o segmento original da pagina 2
+mpunm:	push	hl
+	push	de
+	push	bc
+	ld	a,(mpold)
+	call	jput
+	pop	bc
+	pop	de
+	pop	hl
+	ei
+	ret
+
+; Saltos para a tabela do MSX-DOS 2 (enderecos gravados por mpini)
+jall:	jp	0
+jfre:	jp	0
+jput:	jp	0
+jget:	jp	0
+
+MPBUF:	ds	256
+
+	end

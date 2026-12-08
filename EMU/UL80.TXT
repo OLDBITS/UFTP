@@ -1,0 +1,33 @@
+*** OBSOLETO desde a versao 1.1: a ligacao voltou para o MSX, com o
+*** DRLINK (BIN\DRLINK.COM, LINK-80 da Digital Research). Ver MAKE.BAT.
+*** O ul80 tinha um erro: punha o @ENDX@ (inicio do heap) no comeco da
+*** area de dados e nao no fim; o heap da 1.0 comecava 61 bytes antes
+*** do fim do programa (por cima de variaveis da MLIB/CLIB). O DRLINK
+*** gera o mesmo codigo com o @ENDX@ certo.
+
+UL80.TXT - Ligacao do UFTP.COM no PC (versao 1.0)
+
+O L80 do MSX-C monta o programa inteiro na memoria e, a partir da
+versao 1.0 (44 KB), da "?Out of memory". A ligacao passou para o PC,
+com o ul80, um clone do LINK-80 em Python (pacote um80, GPL-3.0):
+
+    pip install um80
+
+1. No MSX (openMSX): MAKE (so compila: CF, FPC, CG, M80).
+2. Copiar os .REL para uma pasta do PC (uftp_hd_export no HD.TCL).
+3. Copiar MLIB.REL, CLIB.REL e CRUN.REL como .LIB (o ul80 so procura
+   modulos em arquivos .LIB, como o /S do L80).
+4. Ligar, na mesma ordem do LINK.BAT (MAPPER logo depois do CK: precisa
+   ficar fora da pagina 2):
+
+    ul80 -S UFTP.SYM -o UFTP.COM CK.REL MAPPER.REL UFTP.REL UI.REL
+         SPLASH.REL PANEL.REL LOCAL.REL MENU.REL CONN.REL XFER.REL CFG.REL
+         NET.REL FTP.REL FTPLS.REL BLINK.REL FONT.REL MLIB.LIB CLIB.LIB
+         CRUN.LIB CEND.REL
+
+Diferencas para o L80 (conferidas com a versao 0.10, que rodou igual):
+- o L80 poe "JP 0103h" em 0100h e o programa em 0103h; o ul80 poe o
+  programa direto em 0100h (o CK e a entrada);
+- o ul80 completa o arquivo ate um multiplo de 128 bytes;
+- o fim do programa (__END__ / @BASE@, inicio do heap) aparece no
+  UFTP.SYM.

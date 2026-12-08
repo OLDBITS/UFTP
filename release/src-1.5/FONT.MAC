@@ -1,0 +1,468 @@
+;
+; FONT.MAC - desenhos de caracteres do UFTP
+;
+; COMO ACRESCENTAR OU MUDAR UM CARACTERE
+;   Copie um bloco abaixo e troque o codigo e as 8 linhas.
+;   Um bloco = o codigo do caractere (00h-FFh) seguido de 8 linhas, de
+;   cima para baixo, em binario com o sufixo b; bit 7 (esquerda) a bit 0:
+;   1 = ponto aceso (cor do texto), 0 = apagado (cor do fundo).
+;   Em 80 colunas o VDP mostra so os bits 7-2 (6 pontos por caractere).
+;   O numero de blocos e contado pelo montador (fntn, no fim); nao ha
+;   contador para atualizar. Cada codigo pode aparecer uma vez so.
+;   Cada bloco ocupa 9 bytes do UFTP.COM.
+;
+; QUANDO E USADO
+;   fntset() e chamada uma vez por scinit() (UI.C), logo depois de o
+;   modo de 80 colunas ser ligado. Os desenhos valem ate o fim; na saida,
+;   scdone() chama screen(0), que recarrega a fonte da ROM.
+;   O endereco da tabela de padroes vem do registro R#4 do VDP (copia em
+;   RG4SAV, F3E3h): (R#4 & 3Fh) * 800h, 1000h em 80 colunas (a variavel
+;   TXTCGP guarda o valor de 40 colunas, 0800h, e nao serve).
+;   A escrita na VRAM usa SETWRT@ (GLIB, dentro de MLIB.REL), que deixa
+;   em C a porta de dados do VDP; os 8 bytes vao com OTIR.
+;
+; Adaptado do FONT.MAC do MPLAY4 (15/10/2026).
+;
+	.z80
+	cseg
+	public	FNTSET@
+	extrn	SETWRT@
+
+RG4SAV	equ	0F3E3h
+
+; VOID fntset(): grava todos os blocos de fnttab na tabela de padroes
+FNTSET@:
+	ld	a,fntn
+	or	a
+	ret	z
+	ld	b,a
+	ld	hl,fnttab
+fs1:	push	bc
+	ld	a,(hl)			; codigo do caractere
+	inc	hl
+	push	hl			; -> suas 8 linhas
+	ld	l,a
+	ld	h,0
+	add	hl,hl
+	add	hl,hl
+	add	hl,hl			; codigo * 8
+	ld	a,(RG4SAV)
+	and	3Fh
+	add	a,a
+	add	a,a
+	add	a,a			; byte alto de (R#4 & 3Fh) * 800h
+	add	a,h
+	ld	h,a			; HL = endereco do padrao na VRAM
+	call	SETWRT@			; C = porta de dados do VDP
+	pop	hl			; HL = linhas
+	ld	b,8
+	otir				; 8 bytes; HL vai para o proximo bloco
+	pop	bc
+	djnz	fs1
+	ret
+
+; ---------------------------------------------------------------------
+; tabela: codigo, depois 8 linhas (bit 7 = ponto da esquerda)
+; ---------------------------------------------------------------------
+fnttab:
+
+; ---- UFTP: blocos da logo e molduras (antes em UI.C) ----
+
+; ---- &HDB: bloco cheio (logo) ----
+	defb	0DBh
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+
+; ---- &HDC: metade de baixo (logo) ----
+	defb	0DCh
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+
+; ---- &HDF: metade de cima (logo) ----
+	defb	0DFh
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	11111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HC0: moldura: dupla horizontal ----
+	defb	0C0h
+	defb	00000000b
+	defb	00000000b
+	defb	11111100b
+	defb	00000000b
+	defb	11111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HC1: moldura: dupla vertical ----
+	defb	0C1h
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+
+; ---- &HC2: moldura: canto superior esquerdo duplo ----
+	defb	0C2h
+	defb	00000000b
+	defb	00000000b
+	defb	01111100b
+	defb	01000000b
+	defb	01011100b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+
+; ---- &HC3: moldura: canto superior direito duplo ----
+	defb	0C3h
+	defb	00000000b
+	defb	00000000b
+	defb	11110000b
+	defb	00010000b
+	defb	11010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+
+; ---- &HC4: moldura: canto inferior esquerdo duplo ----
+	defb	0C4h
+	defb	01010000b
+	defb	01010000b
+	defb	01011100b
+	defb	01000000b
+	defb	01111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HC5: moldura: canto inferior direito duplo ----
+	defb	0C5h
+	defb	01010000b
+	defb	01010000b
+	defb	11010000b
+	defb	00010000b
+	defb	11110000b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HC6: moldura: dupla horizontal com descida simples ----
+	defb	0C6h
+	defb	00000000b
+	defb	00000000b
+	defb	11111100b
+	defb	00000000b
+	defb	11111100b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+
+; ---- &HC7: moldura: dupla horizontal com subida simples ----
+	defb	0C7h
+	defb	00100000b
+	defb	00100000b
+	defb	11111100b
+	defb	00000000b
+	defb	11111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HC8: moldura: simples vertical ----
+	defb	0C8h
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+
+; ---- &HC9: moldura: dupla vertical com saida a direita ----
+	defb	0C9h
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01011100b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+
+; ---- &HCA: moldura: dupla vertical com saida a esquerda ----
+	defb	0CAh
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	11110000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+	defb	01010000b
+
+; ---- &HCB: moldura: simples horizontal ----
+	defb	0CBh
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	11111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- &HCC: moldura: cruzamento simples ----
+	defb	0CCh
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	11111100b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+
+; ---- &HCD: moldura: simples horizontal com subida ----
+	defb	0CDh
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	11111100b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+	defb	00000000b
+
+; ---- desenhos vindos do MPLAY4 ----
+
+; ---- &HD7: xadrez fino (sombra da logo do MPLAY4) ----
+	defb	0D7h
+	defb	01010101b
+	defb	10101010b
+	defb	01010101b
+	defb	10101010b
+	defb	01010101b
+	defb	10101010b
+	defb	01010101b
+	defb	10101010b
+
+; ---- convertidos do newchar.asc do MPLAY4 (bits 7-2 = 6 pontos) ----
+
+; ---- &H31: "1" (newchar.asc) ----
+	defb	031h
+	defb	00100000b
+	defb	01100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	00100000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H35: "5" (newchar.asc) ----
+	defb	035h
+	defb	11111000b
+	defb	10000000b
+	defb	11110000b
+	defb	10001000b
+	defb	00001000b
+	defb	10001000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H40: "@" (newchar.asc) ----
+	defb	040h
+	defb	01110000b
+	defb	10001000b
+	defb	10111000b
+	defb	11001000b
+	defb	10111000b
+	defb	10000000b
+	defb	01111000b
+	defb	00000000b
+
+; ---- &H33: "3" (newchar.asc) ----
+	defb	033h
+	defb	11111000b
+	defb	00010000b
+	defb	00100000b
+	defb	01110000b
+	defb	00001000b
+	defb	10001000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H2F: "/" (newchar.asc) ----
+	defb	02Fh
+	defb	00000000b
+	defb	00000100b
+	defb	00001000b
+	defb	00010000b
+	defb	00100000b
+	defb	01000000b
+	defb	10000000b
+	defb	00000000b
+
+; ---- &H30: "0" (newchar.asc) ----
+	defb	030h
+	defb	01110000b
+	defb	10001000b
+	defb	10011000b
+	defb	10101000b
+	defb	11001000b
+	defb	10001000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H36: "6" (newchar.asc) ----
+	defb	036h
+	defb	01110000b
+	defb	10001000b
+	defb	10000000b
+	defb	11110000b
+	defb	10001000b
+	defb	10001000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H39: "9" (newchar.asc) ----
+	defb	039h
+	defb	01110000b
+	defb	10001000b
+	defb	10001000b
+	defb	01111000b
+	defb	00001000b
+	defb	10001000b
+	defb	01110000b
+	defb	00000000b
+
+; ---- &H5C: "\" - DESATIVADO: o UFTP usa o desenho da ROM (no Sanyo
+;      aparece como o simbolo do iene). Para ativar, tire os ";" ----
+;	defb	05Ch
+;	defb	00000000b
+;	defb	10000000b
+;	defb	01000000b
+;	defb	00100000b
+;	defb	00010000b
+;	defb	00001000b
+;	defb	00000100b
+;	defb	00000000b
+
+; ---- &H41: "A" (newchar.asc) ----
+	defb	041h
+	defb	01110000b
+	defb	10001000b
+	defb	10001000b
+	defb	11111000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	00000000b
+
+; ---- &H42: "B" (newchar.asc) ----
+	defb	042h
+	defb	11110000b
+	defb	10001000b
+	defb	10001000b
+	defb	11110000b
+	defb	10001000b
+	defb	10001000b
+	defb	11110000b
+	defb	00000000b
+
+; ---- &H44: "D" (newchar.asc) ----
+	defb	044h
+	defb	11110000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	11110000b
+	defb	00000000b
+
+; ---- &H56: "V" (newchar.asc) ----
+	defb	056h
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	10001000b
+	defb	01010000b
+	defb	00100000b
+	defb	00000000b
+
+; ---- &H32: "2" (newchar.asc) ----
+	defb	032h
+	defb	01110000b
+	defb	10001000b
+	defb	00010000b
+	defb	00100000b
+	defb	01000000b
+	defb	10000000b
+	defb	11111000b
+	defb	00000000b
+
+; ---- &H34: "4" (newchar.asc) ----
+	defb	034h
+	defb	00010000b
+	defb	00110000b
+	defb	01010000b
+	defb	10010000b
+	defb	11111000b
+	defb	00010000b
+	defb	00010000b
+	defb	00000000b
+
+; ---- modelo: copie, tire os ';' e defina o codigo e as linhas ----
+;	defb	0xxh
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+;	defb	00000000b
+
+; ---- &HCE: item marcado no painel (etapa 6, XFER.C) ----
+	defb	0CEh
+	defb	00000000b
+	defb	01000000b
+	defb	01100000b
+	defb	01110000b
+	defb	01111000b
+	defb	01110000b
+	defb	01100000b
+	defb	01000000b
+
+fntend:
+fntn	equ	(fntend-fnttab)/9	; numero de blocos
+	if	((fntend-fnttab) mod 9) ne 0
+	.printx	'FONT.MAC: cada bloco precisa de 1 codigo + 8 linhas'
+	defb	fnterr			; indefinido: para a compilacao
+	endif
+
+	end

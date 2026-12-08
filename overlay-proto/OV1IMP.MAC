@@ -1,0 +1,36 @@
+;
+; OV1IMP.MAC - funcoes residentes vistas pelo overlay 1 (SPLASH)
+;
+; Cada nome vira um salto para a tabela OVTAB do programa (OVL.MAC), que
+; fica em 0128h. A ordem e os numeros seguem OVL.MAC. Se o SPLASH passar a
+; usar outra funcao residente, acrescentar o nome aqui (e em OVL.MAC), pois
+; o mapa do DRLINK mostra "UNDEFINED SYMBOLS" para o que faltar.
+;
+	.z80
+	cseg
+	public	CHGET@, CHSNS@, CLRSCR, HILITE, KILBUF, LCTIME
+	public	PRTAT@, PRTCTR, SETCLR, SPF@, STRCPY
+	public	?CPSHD, ?LAUHL, ?LAUT4, ?LAUT8, ?SAUHL, ?SAUT2, ?SAUT4
+
+OVTAB	equ	0128h
+
+CHGET@:	jp	OVTAB+3*0
+CHSNS@:	jp	OVTAB+3*1
+CLRSCR:	jp	OVTAB+3*2
+HILITE:	jp	OVTAB+3*3
+KILBUF:	jp	OVTAB+3*4
+LCTIME:	jp	OVTAB+3*5
+PRTAT@:	jp	OVTAB+3*6
+PRTCTR:	jp	OVTAB+3*7
+SETCLR:	jp	OVTAB+3*8
+SPF@:	jp	OVTAB+3*9
+STRCPY:	jp	OVTAB+3*10
+?CPSHD:	jp	OVTAB+3*11
+?LAUHL:	jp	OVTAB+3*12
+?LAUT4:	jp	OVTAB+3*13
+?LAUT8:	jp	OVTAB+3*14
+?SAUHL:	jp	OVTAB+3*15
+?SAUT2:	jp	OVTAB+3*16
+?SAUT4:	jp	OVTAB+3*17
+
+	end

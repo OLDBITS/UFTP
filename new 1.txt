@@ -1,0 +1,22 @@
+Fiz dois itens pequenos da Etapa 8 e recompilei limpo como **versão 1.4**. O `UFTP.COM` novo (51.072 bytes) está em `C:\FTP\UFTP`, e a compilação passou sem erro. Não rodei no MSX.
+
+**O que mudou**
+1. **Nomes com bytes de moldura:** nomes com bytes C0h–CDh (os das molduras) agora aparecem com `?` nos painéis local e remoto, em vez de desenhar um pedaço de moldura. Só a exibição muda: o nome real continua sendo usado para abrir, apagar e baixar. A rotina nova é `nmsafe()`, em `UI.C`.
+2. **Espaço livre desatualizado:** o painel local agora recalcula o espaço livre depois de **Copy**, **Move** e **Delete**. Antes, só recalculava ao trocar de drive. Rename e Make DIR não recalculam, porque quase não mudam o espaço.
+
+**Custo e risco**
+- **Memória:** o código cresceu cerca de 200 bytes, então a folga de ~2,8 KB deve cair para ~2,6 KB. Confira no About.
+- **Delay:** o recálculo percorre a FAT inteira, e o comentário antigo no `PANEL.C` avisava que isso leva vários segundos em partição grande. Se a espera depois de um Delete ou Copy incomodar, é fácil voltar atrás.
+
+**Para testar no MSX**
+- Apagar ou copiar um arquivo grande e ver se o "free" do painel local muda.
+- Nome com byte de moldura: só dá para testar se você tiver um arquivo assim.
+- Abrir o About e ver o "Free memory".
+
+**Ainda da lista da Etapa 8, ficam:**
+- mensagens de erro
+- limites das listas
+- erro crítico do DOS
+- UNAPI em RAM
+- cópia de pastas
+- FTPS

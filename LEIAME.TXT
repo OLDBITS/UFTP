@@ -1,0 +1,40 @@
+UFTP - Cliente FTP para MSX2 (TCP/IP UNAPI)
+===========================================
+
+Projeto independente: contem tudo para compilar num MSX2 real
+com MSX-DOS 2 e MSX-C 1.20.
+
+Estrutura
+---------
+BIN\      Ferramentas: CF, CG, FPC (MSX-C 1.20), M80, L80,
+          DRLINK (LINK-80 1.31 da Digital Research)
+INCLUDE\  Cabecalhos padrao + MSXBIOS.H, CURSES.H, GLIB.H, MATH.H
+SRC\      Codigo do programa e pasta de compilacao.
+          Tambem contem CK/CLIB/CRUN/CEND/MLIB.REL e LIB/MLIB.TCO,
+          porque M80 e L80 sao programas CP/M e so acham arquivos
+          na pasta atual.
+LIBSRC\   Fontes e modulos separados das bibliotecas (manutencao).
+
+Como compilar no MSX
+--------------------
+1. Copie a pasta UFTP para um drive (ex.: A:\UFTP).
+2. ENV A:\UFTP    (uma vez por sessao; caminho do projeto)
+   ENV B:          (se o projeto for a raiz do drive, ex.: openMSX)
+3. CD \UFTP\SRC   (ou CD \SRC no segundo caso)
+4. MAKE
+5. UFTP           (executa o programa)
+
+Observacoes
+-----------
+- O linker L80 so distingue 6 caracteres nos nomes externos.
+- Arquivos texto usam fim de linha CR+LF.
+- L80 monta o programa inteiro na memoria e da "?Out of memory"
+  a partir de cerca de 45 KB (versao 1.0). Por isso o BIN\ tem
+  o DRLINK.COM: o LINK.COM 1.31 da Digital Research, que usa
+  arquivos temporarios em disco. Foi renomeado para DRLINK porque
+  um LINK.COM no PATH perderia para o LINK.BAT da pasta SRC.
+  Origem: SYSUTILS.PMA do CP/M do Commodore 128 (mirror do
+  zimmers.net); colocado em 16/10/2026 (15.744 bytes).
+  O MAKE.BAT e o LINK.BAT ligam com ele (versao 1.1). A ligacao
+  usa SRC\ULIB.REL = MLIB + CLIB + CRUN num arquivo so, para caber
+  nos 127 caracteres da linha de comando do MSX-DOS.

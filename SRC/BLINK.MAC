@@ -1,0 +1,125 @@
+;--- VOID BLINK (setrst, blinkpos1, blinkpos2) --------------------------------
+;    char setrst;
+;    int  blinkpos1, blinkpos2;
+
+; The MSX Maniac (pd) June 1993
+; Original em LIBSRC\BLINKC\BLINK.MAC
+; UFTP: SETWRT trocado por SETWRT@ (nome exportado pela GLIB do MSX-C 1.20)
+
+;function:   output blinks
+;input:      A = setrst      (SET/RESET: 0xFF/0x00),
+;	     DE = blinkpos1, (Relative positions: left upper corner = 0;
+;	     BC = blinkpos2   right bottom corner = 1919)
+;output:     --
+;modified:   AF,HL,DE,BC
+
+	public BLINK@
+	extrn  SETWRT@
+	extrn  VPEEK@
+
+BLADR1: defw	0
+BLADR2: defw	0
+BLCON1: defb	0
+BLCON2: defb	0
+SETRST: defb	0
+
+BLINK@:
+; Calculate Left Blink
+	ld    (SETRST),a
+	push  bc		; store BLPOS2
+	ld    hl,BLADR1
+	call  BLCAL1		; calculate BLLOGV and BLADR1
+	call  BLCAL2		; calculate BLCON1
+	ld    (BLCON1),a
+
+; Calculate Right Blink
+	pop   de		; get BLPOS2
+	ld    hl,BLADR2
+	call  BLCAL1		; calculate BLLOGV and BLADR2
+	scf			; one extra shift to the right
+	rra
+	cpl			; ~BLLOGV
+	call  BLCAL2		; calculate BLCON2
+	ld    (BLCON2),a
+
+; Are you ready, boots?
+	ld    hl,(BLADR1)
+	call  SETWRT@
+	ld    hl,BLADR1 	; nr_bytes = BLADR2 - BLADR1 (always < 256!)
+	ld    a,(BLADR2)
+	sub   (hl)		; nr_bytes == 0?
+	ld    b,a
+	ld    a,(BLCON1)
+	jr    nz,_BLI01 	; no..
+
+	ld    d,a
+	ld    a,(SETRST)
+	and   a 		; SET?
+	ld    a,(BLCON2)
+	jr    nz,_BLI02 	; yes..
+	or    d 		; BLCON2 |= BLCON1
+	jr    _BLI05
+_BLI02: and   d 		; BLCON2 &= BLCON1
+	jr    _BLI05
+
+_BLI01: out   (c),a		; output BLCON1
+	dec   b 		; --nr_bytes == 0 ?
+	jr    z,_BLI03		; yes..
+	ld    a,(SETRST)
+_BLI04: out   (c),a		; output SETRST
+	djnz  _BLI04
+_BLI03: ld    a,(BLCON2)
+_BLI05: out   (c),a		; output BLCON2
+	ei
+	ret
+
+;function: calculate BLLOGV and BLADR
+;input:    HL = *BLADR, DE = BLPOS
+;output:   A = BLLOGV, (DE = BLADR)
+;modified: AF, HL, B, DE
+
+BLCAL1:
+	ld   a,e
+	srl  d			; BLADR = BLPOS/8 + 0x0800
+	rr   e
+	srl  d
+	rr   e
+	srl  d
+	rr   e
+	set  3,d		  ; + 0x0800
+	ld   (hl),e
+	inc  hl
+	ld   (hl),d
+
+	and  07h		; BLPOS & (rest BLPOS/8) * '1' inschuiven
+	jr   z,_B1C02		  ; rest == 0 ? (yes..)
+	ld   b,a
+	sub  a
+_B1C01: scf			  ; '1'
+	rra			  ; inschuiven
+	djnz _B1C01
+_B1C02: ret
+
+;function: calculate BLCON
+;input:    A = BLLOGV, DE = BLADR
+;output:   A = BLCON
+;modified: AF, HL, B, DE
+
+BLCAL2:
+	push  af		; store BLLOGV
+	ex    de,hl		; read BLOLD from VRAM
+	call  VPEEK@
+	ld    b,a		; BLOLD
+	pop   de		; BLLOGV
+	ld    a,(SETRST)
+	and   a 		; SET?
+	ld    a,d
+	jr    nz,_B2C01 	; yes..
+	and   b 		; BLCON = BLOLD & BLLOGV
+	jr    _B2C02
+_B2C01: cpl			; BLCON = BLOLD | ~BLLOGV
+	or    b
+_B2C02: ret
+
+
+	END
